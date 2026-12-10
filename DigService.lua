@@ -1,4 +1,4 @@
--- ServerScriptService/Services/DigService
+-- Connected Discord-GitHub
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage.Shared.Config
