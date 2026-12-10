@@ -1,4 +1,4 @@
--- ServerScriptService/Services/MiningService
+-- Connected Discord-GitHub
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
