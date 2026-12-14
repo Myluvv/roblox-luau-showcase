@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ServerScriptService/Bootstrap
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
