@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ServerScriptService/Services/MatchService
 local Players = game:GetService("Players")
 local Teams = game:GetService("Teams")
