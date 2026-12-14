@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ReplicatedStorage/Shared/Config/WeaponModelConfig
 export type ModelPart = {
 	Name: string,
