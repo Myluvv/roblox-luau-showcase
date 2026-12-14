@@ -62,8 +62,8 @@ dot.BackgroundColor3 = Color3.new(1, 1, 1)
 dot.BorderSizePixel = 0
 dot.Parent = crosshair
 
-local function muzzleOf(shooter: Player): Attachment?
-	local character = shooter.Character
+local function muzzleOf(shooter: Instance?): Attachment?
+	local character = if shooter and shooter:IsA("Player") then shooter.Character elseif shooter and shooter:IsA("Model") then shooter else nil
 	local tool = character and character:FindFirstChildOfClass("Tool")
 	local handle = tool and tool:FindFirstChild("Handle")
 	local muzzle = handle and handle:FindFirstChild("Muzzle")
@@ -86,7 +86,7 @@ local function flashPart(size: Vector3, cframe: CFrame): Part
 	return part
 end
 
-local function muzzleFlash(shooter: Player, _origin: Vector3, hitPosition: Vector3)
+local function muzzleFlash(shooter: Instance?, _origin: Vector3, hitPosition: Vector3)
 	if shooter == player then
 		kick = math.min(kick + CROSSHAIR_KICK, CROSSHAIR_MAX_KICK)
 	end
