@@ -10,11 +10,17 @@ local LogConfig = require(Config.LogConfig)
 
 type MatchState = "Waiting" | "Active" | "Intermission"
 
+type Combatant = {
+	Name: string,
+	Team: Team?,
+	Player: Player?,
+}
+
 local MatchService = {}
 
 local STATS = { "Kills", "Deaths" }
 
-local Weapons, Capture, remotes
+local Weapons, Capture, Bots, remotes
 local state: MatchState = "Waiting"
 local teams: { Team } = {}
 local scores: { [Team]: number } = {}
@@ -76,6 +82,11 @@ local function resetStats(plr: Player)
 	end
 end
 
+local function enoughPlayers(): boolean
+	local realPlayers = #Players:GetPlayers()
+	return realPlayers > 0 and realPlayers + Bots:Count() >= MatchConfig.MinPlayers
+end
+
 local function onPlayerAdded(plr: Player)
 	makeLeaderstats(plr)
 	plr.Team = teamBySize(false)
@@ -84,6 +95,7 @@ end
 function MatchService:Init(services)
 	Weapons = services.WeaponService
 	Capture = services.CaptureService
+	Bots = services.BotService
 	remotes = ReplicatedStorage.Remotes
 end
 
@@ -122,15 +134,21 @@ function MatchService:AddScore(team: Team, amount: number)
 	end
 end
 
-function MatchService:RegisterKill(killer: Player?, victim: Player, weaponId: string?, headshot: boolean)
-	addStat(victim, "Deaths", 1)
-	if killer and killer ~= victim then
-		addStat(killer, "Kills", 1)
+function MatchService:RegisterKill(killer: Combatant?, victim: Combatant, weaponId: string?, headshot: boolean)
+	if victim.Player then
+		addStat(victim.Player, "Deaths", 1)
+	end
+	if killer and killer.Name ~= victim.Name then
+		if killer.Player then
+			addStat(killer.Player, "Kills", 1)
+		end
 		if killer.Team then
 			self:AddScore(killer.Team, MatchConfig.KillPoints)
 		end
 	end
-	remotes.KillFeed:FireAllClients(killer and killer.Name, victim.Name, weaponId, headshot)
+	local killerTeam = killer and killer.Team and killer.Team.Name
+	local victimTeam = victim.Team and victim.Team.Name
+	remotes.KillFeed:FireAllClients(killer and killer.Name, victim.Name, weaponId, headshot, killerTeam, victimTeam)
 end
 
 function MatchService:EndRound(team: Team?)
@@ -168,7 +186,7 @@ end
 
 function MatchService:WaitForPlayers()
 	setState("Waiting", 0)
-	while #Players:GetPlayers() < MatchConfig.MinPlayers do
+	while not enoughPlayers() do
 		task.wait(1)
 	end
 end
@@ -186,6 +204,7 @@ function MatchService:RunRound()
 		resetStats(plr)
 		task.spawn(plr.LoadCharacter, plr)
 	end
+	Bots:Reset()
 
 	local endsAt = os.clock() + MatchConfig.RoundSeconds
 	setState("Active", MatchConfig.RoundSeconds)
@@ -197,7 +216,7 @@ function MatchService:RunRound()
 		workspace:SetAttribute("TimeLeft", timeLeft)
 		if timeLeft <= 0 then
 			self:EndRound(self:Leader())
-		elseif #Players:GetPlayers() < MatchConfig.MinPlayers then
+		elseif not enoughPlayers() then
 			self:EndRound(nil)
 		else
 			task.wait(1)
