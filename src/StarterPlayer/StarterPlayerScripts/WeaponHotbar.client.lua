@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- StarterPlayer/StarterPlayerScripts/WeaponHotbar
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
