@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ReplicatedStorage/Shared/Config/MatchConfig
 local MatchConfig = {
 	Teams = {
