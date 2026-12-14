@@ -20,7 +20,7 @@ local CaptureService = {}
 
 local MAX_PROGRESS = 100
 
-local Match
+local Match, Bots
 local zones: { Zone } = {}
 local active = false
 local scoreTimer = 0
@@ -34,15 +34,21 @@ local function isInside(part: BasePart, position: Vector3): boolean
 		and offset.Y <= half.Y + CaptureConfig.ZoneHeight
 end
 
+local function countInside(counts: { [Team]: number }, zone: Zone, team: Team?, character: Model?)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if team and humanoid and humanoid.Health > 0 and root and isInside(zone.Part, root.Position) then
+		counts[team] = (counts[team] or 0) + 1
+	end
+end
+
 local function playersInZone(zone: Zone): { [Team]: number }
 	local counts = {}
 	for _, plr in Players:GetPlayers() do
-		local character = plr.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if plr.Team and humanoid and humanoid.Health > 0 and root and isInside(zone.Part, root.Position) then
-			counts[plr.Team] = (counts[plr.Team] or 0) + 1
-		end
+		countInside(counts, zone, plr.Team, plr.Character)
+	end
+	for _, bot in Bots:GetActive() do
+		countInside(counts, zone, bot.Team, bot.Model)
 	end
 	return counts
 end
@@ -94,6 +100,7 @@ end
 
 function CaptureService:Init(services)
 	Match = services.MatchService
+	Bots = services.BotService
 end
 
 function CaptureService:Start()
