@@ -1,4 +1,5 @@
--- StarterPlayer/StarterPlayerScripts/WeaponController
+-- Connected Discord-GitHub
+-- ServerScriptService/Services/MatchService
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
