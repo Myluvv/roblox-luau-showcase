@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- StarterPlayer/StarterPlayerScripts/WeaponController
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
