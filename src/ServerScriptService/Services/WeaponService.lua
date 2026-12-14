@@ -1,6 +1,7 @@
 -- Connected Discord-GitHub
 -- ServerScriptService/Services/WeaponService
 local Players = game:GetService("Players")
+local Teams = game:GetService("Teams")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage.Shared.Config
@@ -22,24 +23,31 @@ type PlayerState = {
 	ReloadToken: number,
 }
 
+export type Combatant = {
+	Name: string,
+	Team: Team?,
+	Player: Player?,
+}
+
 type DamageRecord = {
-	Attacker: Player,
+	Attacker: Combatant,
 	Weapon: string,
 	Headshot: boolean,
 	Time: number,
 }
 
-export type KillCallback = (killer: Player?, victim: Player, weaponId: string?, headshot: boolean) -> ()
+export type KillCallback = (killer: Combatant?, victim: Combatant, weaponId: string?, headshot: boolean) -> ()
 
 local WeaponService = {}
 
 local FIRE_RATE_TOLERANCE = 0.9
 local MAX_ORIGIN_OFFSET = 6
 local KILL_CREDIT_SECONDS = 10
+local TEAM_ATTRIBUTE = "Team"
 
 local remotes: Folder
 local states: { [Player]: PlayerState } = {}
-local lastDamage: { [Player]: DamageRecord } = {}
+local lastDamage: { [Humanoid]: DamageRecord } = {}
 local killCallbacks: { KillCallback } = {}
 
 local function newState(): PlayerState
@@ -80,8 +88,19 @@ local function aliveCharacter(plr: Player): (Model?, BasePart?)
 	return character, head
 end
 
-local function areEnemies(attacker: Player, victim: Player): boolean
-	if attacker == victim then return false end
+local function combatantOf(model: Model): Combatant?
+	local plr = Players:GetPlayerFromCharacter(model)
+	if plr then
+		return { Name = plr.Name, Team = plr.Team, Player = plr }
+	end
+	local teamName = model:GetAttribute(TEAM_ATTRIBUTE)
+	if typeof(teamName) ~= "string" then return nil end
+	local team = Teams:FindFirstChild(teamName)
+	return { Name = model.Name, Team = if team and team:IsA("Team") then team else nil, Player = nil }
+end
+
+local function areEnemies(attacker: Combatant, victim: Combatant): boolean
+	if attacker.Name == victim.Name and attacker.Player == victim.Player then return false end
 	return attacker.Team == nil or attacker.Team ~= victim.Team
 end
 
@@ -92,30 +111,40 @@ local function falloff(weapon: Weapon, distance: number): number
 	return 1 + (weapon.MinDamageScale - 1) * t
 end
 
-local function creditedKiller(victim: Player): DamageRecord?
-	local record = lastDamage[victim]
+local function creditedKiller(humanoid: Humanoid): DamageRecord?
+	local record = lastDamage[humanoid]
 	if not record or os.clock() - record.Time > KILL_CREDIT_SECONDS then return nil end
-	if record.Attacker.Parent ~= Players then return nil end
+	local attacker = record.Attacker.Player
+	if attacker and attacker.Parent ~= Players then return nil end
 	return record
+end
+
+local function watchDeath(model: Model, humanoid: Humanoid)
+	humanoid.Destroying:Once(function()
+		lastDamage[humanoid] = nil
+	end)
+	humanoid.Died:Once(function()
+		local victim = combatantOf(model)
+		local record = creditedKiller(humanoid)
+		lastDamage[humanoid] = nil
+		if not victim then return end
+
+		local killer = record and record.Attacker
+		local weaponId = record and record.Weapon
+		local headshot = record ~= nil and record.Headshot
+		for _, callback in killCallbacks do
+			task.spawn(callback, killer, victim, weaponId, headshot)
+		end
+	end)
 end
 
 local function onCharacterAdded(plr: Player, character: Model)
 	local state = newState()
 	states[plr] = state
-	lastDamage[plr] = nil
 	syncAmmo(plr, state)
 
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	humanoid.Died:Once(function()
-		local record = creditedKiller(plr)
-		lastDamage[plr] = nil
-		local killer = record and record.Attacker
-		local weaponId = record and record.Weapon
-		local headshot = record ~= nil and record.Headshot
-		for _, callback in killCallbacks do
-			task.spawn(callback, killer, plr, weaponId, headshot)
-		end
-	end)
+	watchDeath(character, humanoid)
 end
 
 local function onPlayerAdded(plr: Player)
@@ -149,12 +178,18 @@ function WeaponService:Start()
 
 	Players.PlayerRemoving:Connect(function(plr)
 		states[plr] = nil
-		lastDamage[plr] = nil
 	end)
 end
 
 function WeaponService:OnKill(callback: KillCallback)
 	table.insert(killCallbacks, callback)
+end
+
+function WeaponService:Track(model: Model)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		watchDeath(model, humanoid)
+	end
 end
 
 function WeaponService:Fire(plr: Player, origin: unknown, direction: unknown)
@@ -176,6 +211,14 @@ function WeaponService:Fire(plr: Player, origin: unknown, direction: unknown)
 	ammo.Mag -= 1
 	syncAmmo(plr, state)
 
+	self:Shoot(plr, character, state.Equipped, origin, direction)
+end
+
+function WeaponService:Shoot(shooter: Player | Model, character: Model, weaponId: string, origin: Vector3, direction: Vector3)
+	local attacker = combatantOf(character)
+	local weapon = WeaponConfig.Weapons[weaponId]
+	if not attacker or not weapon then return end
+
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -183,19 +226,19 @@ function WeaponService:Fire(plr: Player, origin: unknown, direction: unknown)
 	local ray = direction.Unit * weapon.Range
 	local result = workspace:Raycast(origin, ray, params)
 	local hitPosition = if result then result.Position else origin + ray
-	remotes.ShotFired:FireAllClients(plr, origin, hitPosition)
+	remotes.ShotFired:FireAllClients(shooter, origin, hitPosition)
 
 	if result then
-		self:ApplyHit(plr, state.Equipped, result, (hitPosition - origin).Magnitude)
+		self:ApplyHit(attacker, weaponId, result, (hitPosition - origin).Magnitude)
 	end
 end
 
-function WeaponService:ApplyHit(attacker: Player, weaponId: string, result: RaycastResult, distance: number)
+function WeaponService:ApplyHit(attacker: Combatant, weaponId: string, result: RaycastResult, distance: number)
 	local model = result.Instance:FindFirstAncestorOfClass("Model")
 	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
 	if not model or not humanoid or humanoid.Health <= 0 then return end
 
-	local victim = Players:GetPlayerFromCharacter(model)
+	local victim = combatantOf(model)
 	if victim and not areEnemies(attacker, victim) then return end
 
 	local weapon = WeaponConfig.Weapons[weaponId]
@@ -206,11 +249,13 @@ function WeaponService:ApplyHit(attacker: Player, weaponId: string, result: Rayc
 	end
 
 	if victim then
-		lastDamage[victim] = { Attacker = attacker, Weapon = weaponId, Headshot = headshot, Time = os.clock() }
+		lastDamage[humanoid] = { Attacker = attacker, Weapon = weaponId, Headshot = headshot, Time = os.clock() }
 	end
 
 	humanoid:TakeDamage(damage)
-	remotes.HitConfirm:FireClient(attacker, headshot, humanoid.Health <= 0)
+	if attacker.Player then
+		remotes.HitConfirm:FireClient(attacker.Player, headshot, humanoid.Health <= 0)
+	end
 end
 
 function WeaponService:Reload(plr: Player)
