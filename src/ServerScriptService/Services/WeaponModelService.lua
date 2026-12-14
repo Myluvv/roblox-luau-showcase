@@ -106,6 +106,10 @@ local function onPlayerAdded(plr: Player)
 	end
 end
 
+function WeaponModelService:Build(weaponId: string): Tool?
+	return buildTool(weaponId)
+end
+
 function WeaponModelService:Start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, plr in Players:GetPlayers() do
