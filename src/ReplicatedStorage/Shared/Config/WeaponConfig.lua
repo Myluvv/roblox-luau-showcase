@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ReplicatedStorage/Shared/Config/WeaponConfig
 export type Weapon = {
 	Name: string,
