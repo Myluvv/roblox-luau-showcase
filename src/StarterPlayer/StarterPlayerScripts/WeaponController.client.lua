@@ -1,6 +1,7 @@
 -- Connected Discord-GitHub
 -- StarterPlayer/StarterPlayerScripts/WeaponController
 local Players = game:GetService("Players")
+local Teams = game:GetService("Teams")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -108,7 +109,15 @@ local function tryFire()
 	remotes.Fire:FireServer(origin, direction)
 end
 
-local function drawTracer(shooter: Player, origin: Vector3, hitPosition: Vector3)
+local function shooterTeam(shooter: Instance?): Team?
+	if shooter and shooter:IsA("Player") then
+		return shooter.Team
+	end
+	local team = shooter and Teams:FindFirstChild(shooter:GetAttribute("Team") or "")
+	return if team and team:IsA("Team") then team else nil
+end
+
+local function drawTracer(shooter: Instance?, origin: Vector3, hitPosition: Vector3)
 	local length = (hitPosition - origin).Magnitude
 	if length < 0.1 then return end
 
@@ -119,7 +128,8 @@ local function drawTracer(shooter: Player, origin: Vector3, hitPosition: Vector3
 	tracer.CanTouch = false
 	tracer.CastShadow = false
 	tracer.Material = Enum.Material.Neon
-	tracer.Color = if shooter.Team then shooter.Team.TeamColor.Color else Color3.new(1, 0.85, 0.4)
+	local team = shooterTeam(shooter)
+	tracer.Color = if team then team.TeamColor.Color else Color3.new(1, 0.85, 0.4)
 	tracer.Size = Vector3.new(TRACER_WIDTH, TRACER_WIDTH, length)
 	tracer.CFrame = CFrame.lookAt(origin, hitPosition) * CFrame.new(0, 0, -length / 2)
 	tracer.Parent = workspace
