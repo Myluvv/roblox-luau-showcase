@@ -193,16 +193,15 @@ feedLayout.Parent = feed
 
 local feedOrder = 0
 
-local function colored(name: string): string
-	local other = Players:FindFirstChild(name)
-	local color = if other and other:IsA("Player") and other.Team then other.Team.TeamColor.Color else Color3.new(1, 1, 1)
+local function colored(name: string, teamName: string?): string
+	local color = if teamName then teamColor(teamName) else Color3.new(1, 1, 1)
 	return `<font color="#{color:ToHex()}">{name}</font>`
 end
 
-local function addFeedEntry(killerName: string?, victimName: string, weaponId: string?, headshot: boolean)
+local function addFeedEntry(killerName: string?, victimName: string, weaponId: string?, headshot: boolean, killerTeam: string?, victimTeam: string?)
 	local weapon = weaponId and WeaponConfig.Weapons[weaponId]
 	local middle = if weapon then `[{weapon.Name}{if headshot then " • HS" else ""}]` else "died"
-	local text = if killerName then `{colored(killerName)}  {middle}  {colored(victimName)}` else `{colored(victimName)}  {middle}`
+	local text = if killerName then `{colored(killerName, killerTeam)}  {middle}  {colored(victimName, victimTeam)}` else `{colored(victimName, victimTeam)}  {middle}`
 
 	feedOrder += 1
 	local entry = newLabel(feed, UDim2.fromOffset(0, 24), UDim2.new(), 15)
