@@ -1,3 +1,4 @@
+-- Connected Discord-GitHub
 -- ServerScriptService/Services/CaptureService
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
